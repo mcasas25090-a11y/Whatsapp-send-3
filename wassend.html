@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WASend — Envío a WhatsApp</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Anybody:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --g: #22c55e;
+  --g2: #16a34a;
+  --g3: #86efac;
+  --bg: #030a05;
+  --s1: #0c1a0f;
+  --s2: #0f2413;
+  --s3: #152e18;
+  --txt: #f0fdf4;
+  --muted: #4ade80;
+  --muted2: #166534;
+  --r: 16px;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Anybody', sans-serif;
+  background: var(--bg);
+  color: var(--txt);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0;
+  overflow-x: hidden;
+}
+
+/* ---- BG EFFECTS ---- */
+.bg-fx {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+}
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.18;
+  animation: drift 18s ease-in-out infinite alternate;
+}
+.orb1 { width: 500px; height: 500px; background: #22c55e; top: -120px; left: -100px; animation-duration: 22s; }
+.orb2 { width: 350px; height: 350px; background: #16a34a; bottom: -80px; right: -80px; animation-duration: 16s; animation-delay: -4s; }
+.orb3 { width: 200px; height: 200px; background: #86efac; top: 40%; left: 55%; animation-duration: 12s; animation-delay: -8s; opacity: 0.1; }
+
+.grid-overlay {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(34,197,94,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34,197,94,0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+@keyframes drift {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(40px, 30px) scale(1.15); }
+}
+
+/* ---- LAYOUT ---- */
+.app {
+  position: relative; z-index: 1;
+  width: 100%; max-width: 520px;
+  padding: 32px 20px 60px;
+}
+
+/* ---- HEADER ---- */
+.header {
+  display: flex; flex-direction: column; align-items: center;
+  margin-bottom: 36px;
+  animation: slideDown 0.7s cubic-bezier(.22,1,.36,1) both;
+}
+
+.logo-ring {
+  position: relative; margin-bottom: 20px;
+}
+.logo-ring::before {
+  content: '';
+  position: absolute; inset: -6px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(34,197,94,0.3);
+  animation: rotateBorder 8s linear infinite;
+}
+.logo-ring::after {
+  content: '';
+  position: absolute; inset: -12px;
+  border-radius: 50%;
+  border: 1px dashed rgba(34,197,94,0.12);
+  animation: rotateBorder 20s linear infinite reverse;
+}
+@keyframes rotateBorder { to { transform: rotate(360deg); } }
+
+.logo-icon {
+  width: 64px; height: 64px;
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 40px rgba(34,197,94,0.35), 0 0 80px rgba(34,197,94,0.1);
+}
+.logo-icon svg { width: 34px; height: 34px; }
+
+.brand {
+  font-family: 'Syne', sans-serif;
+  font-size: 2rem; font-weight: 800;
+  letter-spacing: -1px;
+  line-height: 1;
+  color: var(--txt);
+}
+.brand em { color: var(--g); font-style: normal; }
+
+.tagline {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-top: 6px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+/* ---- PILL TABS (future) ---- */
+.status-bar {
+  display: flex; align-items: center; gap: 6px;
+  background: rgba(34,197,94,0.07);
+  border: 1px solid rgba(34,197,94,0.15);
+  border-radius: 50px;
+  padding: 6px 14px;
+  margin-top: 14px;
+  font-size: 0.72rem;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+.dot-live {
+  width: 6px; height: 6px;
+  background: var(--g);
+  border-radius: 50%;
+  box-shadow: 0 0 6px var(--g);
+  animation: blink 1.4s ease infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ---- CARD ---- */
+.card {
+  background: var(--s1);
+  border: 1px solid rgba(34,197,94,0.1);
+  border-radius: 24px;
+  overflow: hidden;
+  animation: slideUp 0.7s 0.1s cubic-bezier(.22,1,.36,1) both;
+  box-shadow: 0 32px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(34,197,94,0.04);
+}
+
+.card-section {
+  padding: 24px 24px 0;
+}
+.card-section:last-of-type { padding-bottom: 24px; }
+
+.section-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(34,197,94,0.12), transparent);
+  margin: 20px 0;
+}
+
+/* ---- PHONE FIELD ---- */
+.field-label {
+  font-family: 'Syne', sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: rgba(134,239,172,0.5);
+  margin-bottom: 10px;
+  display: flex; align-items: center; gap: 8px;
+}
+.field-label::after {
+  content: '';
+  flex: 1; height: 1px;
+  background: rgba(34,197,94,0.08);
+}
+
+.phone-row {
+  display: flex; gap: 10px; align-items: stretch;
+}
+
+.country-select {
+  background: var(--s2);
+  border: 1px solid rgba(34,197,94,0.15);
+  border-radius: 12px;
+  padding: 0 14px;
+  font-family: 'Anybody', sans-serif;
+  font-size: 0.9rem;
+  color: var(--txt);
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.2s;
+  min-width: 68px;
+  appearance: none;
+  -webkit-appearance: none;
+  text-align: center;
+}
+.country-select:focus { border-color: var(--g); }
+
+.phone-input-wrap { flex: 1; position: relative; }
+
+.phone-prefix {
+  position: absolute; left: 14px; top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted); font-size: 0.9rem; pointer-events: none;
+  opacity: 0.5;
+}
+
+input[type="tel"] {
+  width: 100%;
+  background: var(--s2);
+  border: 1px solid rgba(34,197,94,0.15);
+  border-radius: 12px;
+  padding: 14px 16px 14px 28px;
+  font-family: 'Anybody', sans-serif;
+  font-size: 0.95rem;
+  color: var(--txt);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  letter-spacing: 0.04em;
+}
+input[type="tel"]:focus {
+  border-color: var(--g);
+  box-shadow: 0 0 0 3px rgba(34,197,94,0.1);
+}
+input::placeholder { color: rgba(134,239,172,0.3); }
+
+/* ---- QUICK MESSAGES ---- */
+.quick-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.quick-chip {
+  background: var(--s2);
+  border: 1px solid rgba(34,197,94,0.1);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-family: 'Anybody', sans-serif;
+  font-size: 0.8rem;
+  color: rgba(240,253,244,0.65);
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: left;
+  line-height: 1.3;
+}
+.quick-chip .emoji { display: block; font-size: 1.1rem; margin-bottom: 3px; }
+.quick-chip:hover {
+  border-color: rgba(34,197,94,0.4);
+  background: rgba(34,197,94,0.07);
+  color: var(--g3);
+  transform: translateY(-1px);
+}
+.quick-chip.active {
+  border-color: var(--g);
+  background: rgba(34,197,94,0.12);
+  color: var(--g3);
+}
+
+/* ---- TEXTAREA ---- */
+.msg-wrap { position: relative; }
+
+textarea {
+  width: 100%;
+  background: var(--s2);
+  border: 1px solid rgba(34,197,94,0.15);
+  border-radius: 14px;
+  padding: 16px;
+  font-family: 'Anybody', sans-serif;
+  font-size: 0.95rem;
+  color: var(--txt);
+  outline: none;
+  resize: none;
+  min-height: 120px;
+  line-height: 1.6;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+textarea:focus {
+  border-color: var(--g);
+  box-shadow: 0 0 0 3px rgba(34,197,94,0.1);
+}
+textarea::placeholder { color: rgba(134,239,172,0.3); }
+
+.char-count {
+  position: absolute; bottom: 10px; right: 14px;
+  font-size: 0.7rem; color: rgba(134,239,172,0.3);
+  pointer-events: none;
+}
+
+/* ---- PREVIEW ---- */
+.preview-section {
+  background: var(--s2);
+  border-top: 1px solid rgba(34,197,94,0.06);
+  padding: 16px 24px;
+  display: none;
+  animation: fadeIn 0.3s ease;
+}
+.preview-section.show { display: block; }
+
+.preview-header {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 0.68rem;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(134,239,172,0.4);
+  margin-bottom: 12px;
+}
+.preview-dot { width: 5px; height: 5px; background: var(--g); border-radius: 50%; }
+
+.wa-chat-bg {
+  background: #0d1117;
+  border-radius: 12px;
+  padding: 12px;
+  background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%2322c55e' fill-opacity='0.03'%3E%3Ccircle cx='30' cy='30' r='10'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+
+.bubble-wrap { display: flex; justify-content: flex-end; }
+
+.bubble {
+  background: linear-gradient(135deg, #005c4b, #024a3c);
+  color: #e9fbe5;
+  padding: 10px 14px;
+  border-radius: 16px 4px 16px 16px;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  max-width: 85%;
+  word-break: break-word;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  position: relative;
+}
+.bubble-time {
+  font-size: 0.65rem;
+  color: rgba(233,251,229,0.5);
+  text-align: right;
+  margin-top: 5px;
+}
+.bubble-check {
+  display: inline;
+  margin-left: 4px;
+  color: #53bdeb;
+}
+
+/* ---- SEND BUTTON ---- */
+.send-section {
+  padding: 0 24px 24px;
+}
+
+.btn-send {
+  width: 100%;
+  background: linear-gradient(135deg, var(--g), var(--g2));
+  color: #022c16;
+  font-family: 'Syne', sans-serif;
+  font-size: 1rem;
+  font-weight: 800;
+  border: none;
+  border-radius: 14px;
+  padding: 18px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  transition: all 0.2s;
+  box-shadow: 0 8px 32px rgba(34,197,94,0.25), 0 2px 8px rgba(0,0,0,0.2);
+  letter-spacing: 0.08em;
+  position: relative;
+  overflow: hidden;
+}
+.btn-send::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.1), transparent);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.btn-send:hover::before { opacity: 1; }
+.btn-send:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 40px rgba(34,197,94,0.35);
+}
+.btn-send:active { transform: translateY(0); }
+.btn-send svg { width: 20px; height: 20px; }
+
+.btn-send.loading {
+  pointer-events: none;
+  background: linear-gradient(135deg, #16a34a, #166534);
+}
+
+.spinner-ring {
+  width: 20px; height: 20px;
+  border: 2px solid rgba(2,44,22,0.3);
+  border-top-color: #022c16;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+  display: none;
+}
+.btn-send.loading .spinner-ring { display: block; }
+.btn-send.loading .send-icon { display: none; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---- FOOTER NOTE ---- */
+.card-note {
+  font-size: 0.75rem;
+  color: rgba(134,239,172,0.3);
+  text-align: center;
+  padding: 0 24px 20px;
+  line-height: 1.6;
+}
+.card-note a {
+  color: rgba(134,239,172,0.5);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.card-note a:hover { color: var(--g); }
+
+/* ---- TOAST ---- */
+.toast {
+  position: fixed; bottom: 24px; left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background: var(--g);
+  color: #022c16;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 12px 22px;
+  border-radius: 50px;
+  display: flex; align-items: center; gap: 8px;
+  box-shadow: 0 8px 32px rgba(34,197,94,0.4);
+  transition: transform 0.5s cubic-bezier(.34,1.56,.64,1);
+  z-index: 999;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+/* ---- ANIMATIONS ---- */
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-28px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ---- SCROLLBAR ---- */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--muted2); border-radius: 4px; }
+
+/* ---- RESPONSIVE ---- */
+@media (max-width: 420px) {
+  .quick-grid { grid-template-columns: 1fr 1fr; }
+  .card-section { padding: 18px 18px 0; }
+  .send-section { padding: 0 18px 18px; }
+  .preview-section { padding: 14px 18px; }
+  .card-note { padding: 0 18px 18px; }
+}
+</style>
+</head>
+<body>
+
+<div class="bg-fx">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+</div>
+<div class="grid-overlay"></div>
+
+<div class="app">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="logo-ring">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" fill="white">
+          <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/>
+          <path d="M12 0C5.373 0 0 5.373 0 12c0 2.136.562 4.14 1.541 5.875L.057 23.215a.75.75 0 00.92.921l5.42-1.47A11.934 11.934 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.75a9.717 9.717 0 01-5.03-1.399l-.36-.214-3.733 1.013 1.026-3.647-.234-.374A9.718 9.718 0 012.25 12C2.25 6.615 6.615 2.25 12 2.25S21.75 6.615 21.75 12 17.385 21.75 12 21.75z"/>
+        </svg>
+      </div>
+    </div>
+    <div class="brand">WA<em>Send</em></div>
+    <p class="tagline">Envío directo a WhatsApp</p>
+    <div class="status-bar">
+      <span class="dot-live"></span>
+      listo para enviar
+    </div>
+  </header>
+
+  <!-- CARD -->
+  <div class="card">
+
+    <!-- PHONE -->
+    <div class="card-section">
+      <div class="field-label">Número de destino</div>
+      <div class="phone-row">
+        <select class="country-select" id="countryCode" onchange="updateFlag()">
+          <option value="51">🇵🇪 +51</option>
+          <option value="52">🇲🇽 +52</option>
+          <option value="54">🇦🇷 +54</option>
+          <option value="56">🇨🇱 +56</option>
+          <option value="57">🇨🇴 +57</option>
+          <option value="58">🇻🇪 +58</option>
+          <option value="593">🇪🇨 +593</option>
+          <option value="595">🇵🇾 +595</option>
+          <option value="598">🇺🇾 +598</option>
+          <option value="591">🇧🇴 +591</option>
+          <option value="1">🇺🇸 +1</option>
+          <option value="34">🇪🇸 +34</option>
+          <option value="55">🇧🇷 +55</option>
+        </select>
+        <div class="phone-input-wrap">
+          <input type="tel" id="phone" placeholder="901529405" value="901529405" oninput="formatPhone()">
+        </div>
+      </div>
+    </div>
+
+    <div class="section-divider"></div>
+
+    <!-- QUICK MESSAGES -->
+    <div class="card-section">
+      <div class="field-label">Mensajes rápidos</div>
+      <div class="quick-grid">
+        <button class="quick-chip" onclick="setMsg(this, 'buenas noches personita bella 🌙')">
+          <span class="emoji">🌙</span>buenas noches personita bella
+        </button>
+        <button class="quick-chip" onclick="setMsg(this, 'buenos días ☀️ espero que tengas un gran día')">
+          <span class="emoji">☀️</span>buenos días
+        </button>
+        <button class="quick-chip" onclick="setMsg(this, 'hola, ¿cómo estás? 😊')">
+          <span class="emoji">👋</span>hola, ¿cómo estás?
+        </button>
+        <button class="quick-chip" onclick="setMsg(this, 'te extraño mucho 💕')">
+          <span class="emoji">💕</span>te extraño
+        </button>
+      </div>
+    </div>
+
+    <div class="section-divider"></div>
+
+    <!-- MESSAGE -->
+    <div class="card-section" style="padding-bottom: 20px;">
+      <div class="field-label">Mensaje</div>
+      <div class="msg-wrap">
+        <textarea id="message" placeholder="Escribe tu mensaje aquí..." oninput="updateAll()" onkeydown="enterSend(event)">buenas noches personita bella 🌙</textarea>
+        <span class="char-count" id="charCount">29</span>
+      </div>
+    </div>
+
+    <!-- PREVIEW -->
+    <div class="preview-section show" id="preview">
+      <div class="preview-header">
+        <span class="preview-dot"></span>
+        Vista previa · WhatsApp
+      </div>
+      <div class="wa-chat-bg">
+        <div class="bubble-wrap">
+          <div class="bubble">
+            <div id="bubble-text">buenas noches personita bella 🌙</div>
+            <div class="bubble-time" id="bubble-time">12:00 <span class="bubble-check">✓✓</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SEND -->
+    <div class="send-section">
+      <button class="btn-send" id="sendBtn" onclick="sendNow()">
+        <svg class="send-icon" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+        </svg>
+        <div class="spinner-ring"></div>
+        <span id="btnText">ABRIR EN WHATSAPP</span>
+      </button>
+    </div>
+
+    <!-- NOTE -->
+    <p class="card-note">
+      ⚡ Se abrirá WhatsApp con el mensaje listo. Toca <strong>Enviar</strong> para completarlo.<br>
+      <a onclick="apiNote(); return false;">¿Envío automático sin abrir WhatsApp?</a>
+    </p>
+
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+  <span id="toastMsg">¡WhatsApp abierto!</span>
+</div>
+
+<script>
+  // Init
+  updateAll();
+  setBubbleTime();
+
+  function setBubbleTime() {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2,'0');
+    const m = String(now.getMinutes()).padStart(2,'0');
+    document.getElementById('bubble-time').innerHTML = `${h}:${m} <span class="bubble-check">✓✓</span>`;
+  }
+
+  function setMsg(el, text) {
+    document.getElementById('message').value = text;
+    document.querySelectorAll('.quick-chip').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    updateAll();
+  }
+
+  function updateAll() {
+    const msg = document.getElementById('message').value;
+    const trimmed = msg.trim();
+
+    // Char count
+    document.getElementById('charCount').textContent = msg.length;
+
+    // Preview
+    const preview = document.getElementById('preview');
+    const bubble = document.getElementById('bubble-text');
+    if (trimmed) {
+      bubble.textContent = trimmed;
+      preview.classList.add('show');
+    } else {
+      preview.classList.remove('show');
+    }
+
+    // De-highlight chips if custom message
+    const chips = document.querySelectorAll('.quick-chip');
+    let matched = false;
+    chips.forEach(chip => {
+      const chipMsg = chip.getAttribute('onclick').match(/'([^']+)'/)[1];
+      if (trimmed === chipMsg) { chip.classList.add('active'); matched = true; }
+      else chip.classList.remove('active');
+    });
+  }
+
+  function formatPhone() {
+    // Allow digits, spaces, dashes
+    const input = document.getElementById('phone');
+    input.value = input.value.replace(/[^\d\s\-]/g, '');
+  }
+
+  function getFullPhone() {
+    const code = document.getElementById('countryCode').value;
+    const number = document.getElementById('phone').value.trim().replace(/\D/g,'');
+    return code + number;
+  }
+
+  function sendNow() {
+    const phone = getFullPhone();
+    const message = document.getElementById('message').value.trim();
+
+    if (!document.getElementById('phone').value.trim()) {
+      showToast('⚠️ Ingresa un número de teléfono', '#e67e22'); return;
+    }
+    if (!message) {
+      showToast('⚠️ Escribe un mensaje primero', '#e67e22'); return;
+    }
+
+    const btn = document.getElementById('sendBtn');
+    const btnText = document.getElementById('btnText');
+    btn.classList.add('loading');
+    btnText.textContent = 'ABRIENDO...';
+
+    const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+
+    setTimeout(() => {
+      window.open(waUrl, '_blank');
+      showToast('✅ ¡WhatsApp abierto!');
+      btn.classList.remove('loading');
+      btnText.textContent = 'ABRIR EN WHATSAPP';
+    }, 700);
+  }
+
+  function showToast(msg, bg = '#22c55e') {
+    const toast = document.getElementById('toast');
+    document.getElementById('toastMsg').textContent = msg;
+    toast.style.background = bg;
+    toast.style.color = bg === '#22c55e' ? '#022c16' : '#fff';
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2800);
+  }
+
+  function apiNote() {
+    showToast('💡 WhatsApp Business API lo permite', '#128C7E');
+  }
+
+  function enterSend(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendNow();
+    }
+  }
+</script>
+</body>
+</html>
